@@ -46,6 +46,7 @@ my $SRCDIR = dirname(__FILE__);
 my $fh;
 
 my $KEYSIZE = 'prime256v1';
+my $CAKEYSIZE = 'secp384r1';
 my $DURATION;
 my $PREFIX;
 
@@ -91,18 +92,18 @@ elsif(! -f "$CAPREFIX-ca.cacert" ||
     $PREFIX = $CAPREFIX;
     $DURATION = 6000;
 
-    if(system($OPENSSL, ('genpkey', '-algorithm', 'EC', '-pkeyopt', "ec_paramgen_curve:$KEYSIZE", '-pkeyopt', 'ec_param_enc:named_curve',
+    if(system($OPENSSL, ('genpkey', '-algorithm', 'EC', '-pkeyopt', "ec_paramgen_curve:$CAKEYSIZE", '-pkeyopt', 'ec_param_enc:named_curve',
         '-out', "$PREFIX-ca.key", '-pass', 'pass:secret')) != 0) {
         opensslfail();
     }
     redir('2>', $OPENSSL, ('req', '-config', "$SRCDIR/$PREFIX-ca.prm", '-new', '-key', "$PREFIX-ca.key", '-out', "$PREFIX-ca.csr", '-passin', 'pass:secret'));
-    system($OPENSSL, ('x509', '-sha256', '-extfile', "$SRCDIR/$PREFIX-ca.prm", '-days', $DURATION,
+    system($OPENSSL, ('x509', '-sha384', '-extfile', "$SRCDIR/$PREFIX-ca.prm", '-days', $DURATION,
         '-req', '-signkey', "$PREFIX-ca.key", '-in', "$PREFIX-ca.csr", '-out', "$PREFIX-ca.raw-cacert"));
     redir(">$PREFIX-ca.cacert", $OPENSSL, ('x509', '-in', "$PREFIX-ca.raw-cacert", '-text', '-nameopt', 'multiline'));
     system($OPENSSL, ('x509', '-in', "$PREFIX-ca.cacert", '-outform', 'der', '-out', "$PREFIX-ca.der"));
     redir(">$PREFIX-ca.crt", $OPENSSL, ('x509', '-in', "$PREFIX-ca.cacert", '-text', '-nameopt', 'multiline'));
 
-    print "CA root generated: $PREFIX $DURATION days $KEYSIZE\n";
+    print "CA root generated: $PREFIX $DURATION days $CAKEYSIZE\n";
 }
 
 $DURATION = 300;
@@ -121,7 +122,7 @@ while(@ARGV) {
 
     system($OPENSSL, ('pkey', '-in', "$PREFIX.key", '-pubout', '-outform', 'DER', '-out', "$PREFIX.pub.der"));
     system($OPENSSL, ('pkey', '-in', "$PREFIX.key", '-pubout', '-outform', 'PEM', '-out', "$PREFIX.pub.pem"));
-    redir(">$PREFIX.crt", '2>', $OPENSSL, ('x509', '-sha256', '-extfile', "$SRCDIR/$PREFIX.prm", '-days', $DURATION,
+    redir(">$PREFIX.crt", '2>', $OPENSSL, ('x509', '-sha384', '-extfile', "$SRCDIR/$PREFIX.prm", '-days', $DURATION,
         '-req', '-CA', "$CAPREFIX-ca.cacert", '-CAkey', "$CAPREFIX-ca.key", '-CAcreateserial', '-in', "$PREFIX.csr"));
 
     # revoke server cert
